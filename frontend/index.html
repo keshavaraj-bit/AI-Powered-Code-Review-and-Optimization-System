@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Code Reviewer — Intelligent Code Analysis</title>
+  <meta name="description" content="Production-grade AI code reviewer combining Python AST static analysis with Google Gemini LLM. Detect code smells, security issues, and get refactored snippets instantly." />
+
+  <!-- CodeMirror 6 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/6.65.7/codemirror.min.js"></script>
+  <link  rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/6.65.7/codemirror.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/6.65.7/mode/python/python.min.js"></script>
+  <link  rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/6.65.7/theme/dracula.min.css" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+<!-- ═══════════════════════════ HEADER ═══════════════════════════ -->
+<header class="header">
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-icon" aria-hidden="true">
+        <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="40" height="40" rx="10" fill="url(#logoGrad)"/>
+          <path d="M12 15l6 5-6 5M22 25h6" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="logoGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#6C63FF"/>
+              <stop offset="1" stop-color="#3ECFCF"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <div>
+        <span class="logo-text">CodeReview<span class="logo-accent">AI</span></span>
+        <span class="logo-tag">Powered by Gemini</span>
+      </div>
+    </div>
+    <nav class="header-nav">
+      <a href="/docs" target="_blank" id="nav-api-docs" class="nav-link">API Docs</a>
+      <a href="https://github.com" target="_blank" id="nav-github" class="nav-link">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ═══════════════════════════ HERO ═══════════════════════════ -->
+<section class="hero">
+  <div class="hero-bg-orb orb-1"></div>
+  <div class="hero-bg-orb orb-2"></div>
+  <div class="hero-content">
+    <div class="hero-badge">
+      <span class="badge-dot"></span>
+      Static Analysis + LLM Reasoning
+    </div>
+    <h1 class="hero-title">
+      AI-Powered<br />
+      <span class="gradient-text">Code Reviewer</span>
+    </h1>
+    <p class="hero-subtitle">
+      Detect code smells, security vulnerabilities, and style issues using
+      Python AST parsing combined with Google Gemini's advanced reasoning.
+    </p>
+    <div class="hero-stats">
+      <div class="stat"><span class="stat-num">8+</span><span class="stat-label">Detectors</span></div>
+      <div class="stat-div"></div>
+      <div class="stat"><span class="stat-num">LLM</span><span class="stat-label">Reasoning</span></div>
+      <div class="stat-div"></div>
+      <div class="stat"><span class="stat-num">0–100</span><span class="stat-label">Quality Score</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ MAIN ═══════════════════════════ -->
+<main class="main-container">
+
+  <!-- ── Input Panel ── -->
+  <section class="panel input-panel" aria-labelledby="input-heading">
+    <div class="panel-header">
+      <h2 id="input-heading" class="panel-title">
+        <svg class="panel-icon" viewBox="0 0 20 20" fill="currentColor"><path d="M4 5a1 1 0 011-1h10a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 110 2H5a1 1 0 01-1-1zM15 12a1 1 0 100 2h.01a1 1 0 100-2H15z"/></svg>
+        Code Input
+      </h2>
+      <!-- Tabs -->
+      <div class="tabs" role="tablist">
+        <button id="tab-code" class="tab active" role="tab" aria-selected="true" aria-controls="panel-code">
+          <svg viewBox="0 0 16 16" fill="currentColor"><path d="M5.854 4.146a.5.5 0 010 .708L3.707 7l2.147 2.146a.5.5 0 11-.708.708l-2.5-2.5a.5.5 0 010-.708l2.5-2.5a.5.5 0 01.708 0zm4.292 0a.5.5 0 01.708 0l2.5 2.5a.5.5 0 010 .708l-2.5 2.5a.5.5 0 01-.708-.708L12.293 7 10.146 4.854a.5.5 0 010-.708z"/></svg>
+          Paste Code
+        </button>
+        <button id="tab-github" class="tab" role="tab" aria-selected="false" aria-controls="panel-github">
+          <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          GitHub URL
+        </button>
+      </div>
+    </div>
+
+    <!-- Code Editor Tab -->
+    <div id="panel-code" class="tab-panel" role="tabpanel">
+      <div class="editor-toolbar">
+        <span class="editor-filename">
+          <svg viewBox="0 0 20 20" fill="currentColor" style="width:14px;height:14px"><path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clip-rule="evenodd"/></svg>
+          <input id="filename-input" type="text" value="code.py" aria-label="Filename" placeholder="filename.py" />
+        </span>
+        <div class="editor-actions">
+          <button id="btn-load-sample" class="btn-ghost" title="Load sample code">Load Sample</button>
+          <button id="btn-clear-editor" class="btn-ghost" title="Clear editor">Clear</button>
+        </div>
+      </div>
+      <div id="code-editor-wrapper" class="editor-wrapper" aria-label="Python code editor"></div>
+    </div>
+
+    <!-- GitHub Tab -->
+    <div id="panel-github" class="tab-panel hidden" role="tabpanel">
+      <div class="github-input-group">
+        <label for="github-url-input" class="github-label">
+          <svg viewBox="0 0 20 20" fill="currentColor" style="width:16px;height:16px"><path fill-rule="evenodd" d="M12.586 4.586a2 2 0 112.828 2.828l-3 3a2 2 0 01-2.828 0 1 1 0 00-1.414 1.414 4 4 0 005.656 0l3-3a4 4 0 00-5.656-5.656l-1.5 1.5a1 1 0 101.414 1.414l1.5-1.5zm-5 5a2 2 0 012.828 0 1 1 0 101.414-1.414 4 4 0 00-5.656 0l-3 3a4 4 0 105.656 5.656l1.5-1.5a1 1 0 10-1.414-1.414l-1.5 1.5a2 2 0 11-2.828-2.828l3-3z" clip-rule="evenodd"/></svg>
+          GitHub Repository or File URL
+        </label>
+        <input
+          id="github-url-input"
+          class="github-url-input"
+          type="url"
+          placeholder="https://github.com/owner/repo  or  https://github.com/owner/repo/blob/main/file.py"
+          aria-label="GitHub URL"
+        />
+        <p class="github-hint">Supports: public repo URLs, blob file URLs, raw.githubusercontent.com links</p>
+      </div>
+    </div>
+
+    <!-- LLM Toggle & Analyse Button -->
+    <div class="input-footer">
+      <label class="toggle-label" for="enable-llm-toggle">
+        <div class="toggle-switch">
+          <input id="enable-llm-toggle" type="checkbox" checked aria-label="Enable LLM analysis" />
+          <span class="toggle-slider"></span>
+        </div>
+        <span>Enable Gemini LLM Analysis</span>
+        <span class="badge badge-ai">AI</span>
+      </label>
+      <button id="btn-analyze" class="btn-primary" aria-live="polite">
+        <svg class="btn-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+        <span id="btn-analyze-text">Analyse Code</span>
+        <span id="btn-analyze-spinner" class="spinner hidden" aria-hidden="true"></span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ── Error Banner ── -->
+  <div id="error-banner" class="error-banner hidden" role="alert" aria-live="assertive">
+    <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+    <span id="error-message"></span>
+    <button id="btn-close-error" aria-label="Close error">✕</button>
+  </div>
+
+  <!-- ── Results Panel ── -->
+  <section id="results-section" class="results-section hidden" aria-labelledby="results-heading">
+
+    <!-- Score Overview -->
+    <div class="score-overview">
+      <div class="score-card" id="score-card">
+        <div class="score-gauge-wrapper">
+          <svg class="score-gauge" viewBox="0 0 120 80" aria-hidden="true">
+            <path class="gauge-track" d="M 10 70 A 50 50 0 0 1 110 70" fill="none" stroke-width="10" stroke-linecap="round"/>
+            <path id="gauge-fill" class="gauge-fill" d="M 10 70 A 50 50 0 0 1 110 70" fill="none" stroke-width="10" stroke-linecap="round"/>
+          </svg>
+          <div class="score-value-wrapper">
+            <span id="score-number" class="score-number">--</span>
+            <span class="score-label-text">/ 100</span>
+          </div>
+        </div>
+        <div class="score-meta">
+          <p id="score-verdict" class="score-verdict"></p>
+        </div>
+      </div>
+
+      <div class="summary-cards">
+        <div class="summary-card" id="s-total">
+          <div class="summary-icon critical-icon">⚠</div>
+          <div>
+            <div id="total-issues-count" class="summary-num">0</div>
+            <div class="summary-label">Total Issues</div>
+          </div>
+        </div>
+        <div class="summary-card" id="s-static">
+          <div class="summary-icon static-icon">🔬</div>
+          <div>
+            <div id="static-issues-count" class="summary-num">0</div>
+            <div class="summary-label">Static Detected</div>
+          </div>
+        </div>
+        <div class="summary-card" id="s-llm">
+          <div class="summary-icon llm-icon">🤖</div>
+          <div>
+            <div id="llm-issues-count" class="summary-num">0</div>
+            <div class="summary-label">LLM Detected</div>
+          </div>
+        </div>
+        <div class="summary-card" id="s-files">
+          <div class="summary-icon files-icon">📁</div>
+          <div>
+            <div id="files-count" class="summary-num">0</div>
+            <div class="summary-label">Files Analysed</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LLM Summary -->
+    <div id="llm-summary-block" class="llm-summary-block hidden">
+      <div class="llm-summary-header">
+        <span class="llm-badge">
+          <svg viewBox="0 0 20 20" fill="currentColor" style="width:14px;height:14px"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z"/></svg>
+          Gemini AI Summary
+        </span>
+      </div>
+      <p id="llm-summary-text" class="llm-summary-text"></p>
+    </div>
+
+    <!-- Severity Filter Bar -->
+    <div class="filter-bar" role="group" aria-label="Filter issues by severity">
+      <span class="filter-label">Filter:</span>
+      <button class="filter-btn active" data-severity="all" id="filter-all">All</button>
+      <button class="filter-btn" data-severity="critical" id="filter-critical">
+        <span class="sev-dot sev-critical"></span>Critical
+      </button>
+      <button class="filter-btn" data-severity="high" id="filter-high">
+        <span class="sev-dot sev-high"></span>High
+      </button>
+      <button class="filter-btn" data-severity="medium" id="filter-medium">
+        <span class="sev-dot sev-medium"></span>Medium
+      </button>
+      <button class="filter-btn" data-severity="low" id="filter-low">
+        <span class="sev-dot sev-low"></span>Low
+      </button>
+      <button class="filter-btn" data-severity="info" id="filter-info">
+        <span class="sev-dot sev-info"></span>Info
+      </button>
+    </div>
+
+    <!-- Issues List -->
+    <div id="issues-container" class="issues-container" aria-live="polite" aria-label="Analysis issues">
+      <!-- Populated by JavaScript -->
+    </div>
+
+    <!-- Raw JSON -->
+    <details class="raw-json-block">
+      <summary class="raw-json-summary">
+        <svg viewBox="0 0 20 20" fill="currentColor" style="width:16px;height:16px"><path fill-rule="evenodd" d="M12.316 3.051a1 1 0 01.633 1.265l-4 12a1 1 0 11-1.898-.632l4-12a1 1 0 011.265-.633zM5.707 6.293a1 1 0 010 1.414L3.414 10l2.293 2.293a1 1 0 11-1.414 1.414l-3-3a1 1 0 010-1.414l3-3a1 1 0 011.414 0zm8.586 0a1 1 0 011.414 0l3 3a1 1 0 010 1.414l-3 3a1 1 0 11-1.414-1.414L16.586 10l-2.293-2.293a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+        View Raw JSON Response
+      </summary>
+      <pre id="raw-json-output" class="raw-json"></pre>
+    </details>
+
+  </section>
+</main>
+
+<!-- ═══════════════════════════ FOOTER ═══════════════════════════ -->
+<footer class="footer">
+  <p>AI Code Reviewer &copy; 2024 — Static Analysis + Gemini LLM &nbsp;|&nbsp;
+    <a href="/docs" target="_blank">API Docs</a> &nbsp;|&nbsp;
+    <a href="/health" target="_blank">Health Check</a>
+  </p>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
