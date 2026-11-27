@@ -1,9 +1,7 @@
 """
-LLM-based code analyser using Google Gemini.
-
-Sends the source code to Gemini with a structured prompt and parses
-the JSON response into Issue objects.
+AI-powered code analyser using Google Gemini.
 """
+
 from __future__ import annotations
 
 import json
@@ -11,77 +9,54 @@ import logging
 import re
 from typing import Optional
 
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 
 from backend.config import settings
 from backend.models.schemas import AnalysisSource, Issue, IssueType, Severity
 
 logger = logging.getLogger(__name__)
 
-# ──────────────────────────────────────────────
-# Gemini client setup
-# ──────────────────────────────────────────────
+# Gemini model
+_MODEL_NAME = "gemini-3.8-flash"
 
-_MODEL_NAME = "gemini-2.0-flash"
+_SYSTEM_PROMPT = """
+You are an expert Python code reviewer with deep knowledge of software
+engineering best practices, PEP 8, SOLID principles, security vulnerabilities,
+and performance optimisation.
 
-_SYSTEM_PROMPT = """\
-You are an expert Python code reviewer with deep knowledge of software engineering best practices,
-PEP 8, SOLID principles, security vulnerabilities, and performance optimisation.
-
-Your task is to review the provided Python code and return a JSON object with EXACTLY this structure:
+Review the provided Python code and return a JSON object with this structure:
 
 {
   "issues": [
     {
-      "type": "<one of: code_smell|style|performance|security|maintainability|bug_risk|complexity>",
-      "severity": "<one of: critical|high|medium|low|info>",
-      "line": <integer line number or null>,
-      "symbol": "<function/variable/class name involved or null>",
-      "message": "<concise description of the problem>",
-      "suggestion": "<actionable, specific fix>",
-      "refactored_snippet": "<optional corrected code snippet as a string>"
+      "type": "code_smell|style|performance|security|maintainability|bug_risk|complexity",
+      "severity": "critical|high|medium|low|info",
+      "line": 1,
+      "symbol": "function_name",
+      "message": "Description of the problem",
+      "suggestion": "Specific recommended fix",
+      "refactored_snippet": "Corrected code"
     }
   ],
-  "summary": "<2-4 sentence overall assessment of the code quality>"
+  "summary": "Overall assessment of code quality"
 }
 
 Rules:
-- Return ONLY valid JSON. No markdown fences, no extra text.
-- Focus on non-trivial issues that a human reviewer would flag.
-- Do NOT repeat issues already obvious from simple linting (e.g. missing whitespace).
-- Provide specific, actionable refactored_snippet values wherever possible.
-- Consider: logic errors, security risks, API misuse, race conditions, resource leaks, efficiency.
+- Return ONLY valid JSON.
+- Focus on meaningful issues.
+- Avoid repeating simple linting issues.
+- Provide actionable suggestions.
+- Consider logic errors, security risks, API misuse,
+  race conditions, resource leaks and performance.
 """
 
-
-def _get_model() -> genai.GenerativeModel:
-    if not settings.gemini_api_key:
-        raise RuntimeError(
-            "GEMINI_API_KEY is not configured. "
-            "Add it to your .env file to enable LLM analysis."
-        )
-    genai.configure(api_key=settings.gemini_api_key)
-    return genai.GenerativeModel(
-        model_name=_MODEL_NAME,
-        system_instruction=_SYSTEM_PROMPT,
-        generation_config=genai.GenerationConfig(
-            temperature=0.2,
-            max_output_tokens=4096,
-            response_mime_type="application/json",
-        ),
-    )
-
-
-# ──────────────────────────────────────────────
-# Response parsing
-# ──────────────────────────────────────────────
 
 _VALID_TYPES = {e.value for e in IssueType}
 _VALID_SEVERITIES = {e.value for e in Severity}
 
 
 def _parse_issue(raw: dict) -> Optional[Issue]:
-    """Convert a raw dict from Gemini JSON into an Issue, ignoring invalid entries."""
     try:
         issue_type = raw.get("type", "code_smell")
         if issue_type not in _VALID_TYPES:
@@ -101,61 +76,88 @@ def _parse_issue(raw: dict) -> Optional[Issue]:
             suggestion=raw.get("suggestion", ""),
             refactored_snippet=raw.get("refactored_snippet"),
         )
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Could not parse LLM issue: %s — %s", raw, exc)
+
+    except Exception as exc:
+        logger.warning("Could not parse LLM issue: %s", exc)
         return None
 
 
 def _extract_json(text: str) -> dict:
-    """Extract JSON from response text, stripping any accidental markdown fences."""
     text = text.strip()
-    # Strip ```json ... ``` fences if model ignored the instruction
+
     fence = re.match(r"^```(?:json)?\s*(.*?)```$", text, re.DOTALL)
+
     if fence:
         text = fence.group(1).strip()
+
     return json.loads(text)
 
 
-# ──────────────────────────────────────────────
-# Public API
-# ──────────────────────────────────────────────
+async def analyze(
+    source_code: str,
+    filename: str = "code.py"
+) -> tuple[list[Issue], str]:
 
-async def analyze(source_code: str, filename: str = "code.py") -> tuple[list[Issue], str]:
     """
-    Analyse Python source code using Gemini LLM.
-
-    Args:
-        source_code: Raw Python source code string.
-        filename: Used in the prompt for context.
-
-    Returns:
-        Tuple of (list of Issue objects, overall summary string).
+    Analyse Python source code using Gemini AI.
     """
+
     if not settings.gemini_api_key:
-        logger.warning("Skipping LLM analysis — GEMINI_API_KEY not set.")
-        return [], "LLM analysis skipped: GEMINI_API_KEY not configured."
+        logger.warning("Gemini API key not configured.")
+        return [], "AI analysis skipped: API key not configured."
 
-    prompt = f"# File: {filename}\n\n```python\n{source_code}\n```"
+    prompt = (
+        f"# File: {filename}\n\n"
+        f"```python\n{source_code}\n```"
+    )
+
+    client = genai.Client(api_key=settings.gemini_api_key)
 
     try:
-        model = _get_model()
-        response = await model.generate_content_async(prompt)
-        raw_text = response.text
+        async with client.aio as aclient:
+
+            response = await aclient.models.generate_content(
+                model=_MODEL_NAME,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=_SYSTEM_PROMPT,
+                    temperature=0.2,
+                    max_output_tokens=4096,
+                    response_mime_type="application/json",
+                ),
+            )
+
+            raw_text = response.text or ""
+
     except Exception as exc:
         logger.error("Gemini API error: %s", exc)
-        return [], f"LLM analysis failed: {exc}"
+        return [], f"AI analysis failed: {exc}"
 
     try:
         data = _extract_json(raw_text)
+
     except json.JSONDecodeError as exc:
-        logger.error("Failed to parse Gemini JSON response: %s\nRaw: %s", exc, raw_text[:500])
-        return [], "LLM analysis returned unparseable response."
+        logger.error("Gemini JSON parsing failed: %s", exc)
+        return [], "AI analysis returned an invalid response."
 
     raw_issues: list[dict] = data.get("issues", [])
-    summary: str = data.get("summary", "No summary provided.")
 
-    issues = [_parse_issue(r) for r in raw_issues]
-    issues = [i for i in issues if i is not None]
+    summary: str = data.get(
+        "summary",
+        "No summary provided."
+    )
 
-    logger.info("LLM analysis: %d issues found for %s", len(issues), filename)
+    issues = [_parse_issue(item) for item in raw_issues]
+
+    issues = [
+        issue for issue in issues
+        if issue is not None
+    ]
+
+    logger.info(
+        "Gemini analysis: %d issues found for %s",
+        len(issues),
+        filename
+    )
+
     return issues, summary

@@ -1,5 +1,5 @@
 """
-AI Code Reviewer — FastAPI Application Entry Point
+AI-Powered Code Review and Optimization System — FastAPI Application Entry Point
 """
 from __future__ import annotations
 
@@ -28,10 +28,10 @@ logging.basicConfig(
 # ──────────────────────────────────────────────
 
 app = FastAPI(
-    title="AI Code Reviewer",
+    title="AI-Powered Code Review and Optimization System",
     description=(
-        "Production-grade code analysis combining Python AST static analysis "
-        "and Google Gemini LLM reasoning."
+        "An intelligent code analysis system combining Python AST-based static "
+        "analysis and AI-powered reasoning to identify code issues and suggest optimizations."
     ),
     version="1.0.0",
     docs_url="/docs",
@@ -71,4 +71,4 @@ if FRONTEND_DIR.exists():
 @app.get("/health", tags=["Health"])
 async def health() -> dict:
     """Quick health-check endpoint."""
-    return {"status": "ok", "service": "ai-code-reviewer"}
+    return {"status": "ok", "service": "ai-powered-code-review-optimization"}

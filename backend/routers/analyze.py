@@ -1,5 +1,6 @@
 """
-POST /analyze router — orchestrates the full analysis pipeline.
+AI-Powered Code Review and Optimization System.
+Handles automated source code analysis and optimization recommendations.
 """
 from __future__ import annotations
 
@@ -51,10 +52,10 @@ async def _analyse_file(file: FetchedFile, enable_llm: bool) -> FileAnalysis:
 @router.post("/analyze", response_model=AnalyzeResponse)
 async def analyze_code(request: AnalyzeRequest) -> AnalyzeResponse:
     """
-    Analyse Python code via static AST analysis and Gemini LLM.
+   Analyse Python code using AST-based static analysis and AI-powered reasoning.
 
     Accepts either raw code or a GitHub repository / file URL.
-    Returns structured issues and a 0–100 quality score.
+    Returns structured code review findings, optimization suggestions and a 0–100 quality score.
     """
     files_to_analyse: list[FetchedFile] = []
 
